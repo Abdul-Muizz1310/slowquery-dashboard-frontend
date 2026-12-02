@@ -16,6 +16,9 @@ updates:
     # here" followed by "No tests found". Neither failure names its cause.
     # Exact package names, not prefixes — "react" must not sweep in react-is.
     # The property itself is asserted in tests/toolchain.test.ts.
+    # Minor and patch only: a group PR cannot be partially merged, so one
+    # breaking major would hold the rest of the family's bumps hostage. A major
+    # arrives ungrouped and needs the family raised together by hand.
     groups:
       react:
         patterns:
@@ -23,13 +26,21 @@ updates:
           - "react-dom"
           - "@types/react"
           - "@types/react-dom"
+        update-types: ["minor", "patch"]
       playwright:
         patterns:
           - "playwright"
           - "@playwright/test"
+        update-types: ["minor", "patch"]
     # TypeScript 7 (the native port) fails `next build` here (PR #15 went red on
     # the build job). Keep receiving 5.x updates; skip majors from 7 until Next
     # supports it. Asserted in tests/toolchain.test.ts.
     ignore:
       - dependency-name: "typescript"
         versions: [">=7"]
+      # @types/node must track the Node major ci.yml installs (24), not npm
+      # latest: types ahead of the runtime describe APIs that are not there,
+      # and nothing reports it. Raise it by hand with ci.yml's node-version.
+      # Asserted in tests/toolchain.test.ts.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]

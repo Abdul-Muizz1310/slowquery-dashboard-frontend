@@ -30,7 +30,7 @@ const baseUrl = process.env.SMOKE_BASE_URL;
 
 describe.skipIf(!baseUrl)("deployed backend — /health smoke test", () => {
   it("returns a well-formed health payload", async () => {
-    // The rest of the suite runs under MSW with onUnhandledRequest: "error"
+    // The rest of the suite runs under MSW with onUnhandledFrame: "error"
     // (tests/setup.ts), which would otherwise reject this as an unmocked
     // request regardless of whether the real backend is reachable.
     // `bypass()` marks this one request as intentionally real.

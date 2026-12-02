@@ -39,24 +39,25 @@ const pkg = JSON.parse(readFileSync(resolve(repoRoot, "package.json"), "utf8")) 
 const declared: Record<string, string> = { ...pkg.dependencies, ...pkg.devDependencies };
 
 describe("version-locked dependency families", () => {
-  it.each(
-    LOCKSTEP_FAMILIES.map((family) => [family.join(" + "), family] as const),
-  )("%s declare the same version range", (_label, family) => {
-    const present = family.filter((name) => declared[name] !== undefined);
-    // Only assert on families this project actually declares; a family that is
-    // absent entirely is not a violation.
-    if (present.length === 0) return;
-    expect(present, `${family.join(" and ")} must be declared together`).toHaveLength(
-      family.length,
-    );
+  it.each(LOCKSTEP_FAMILIES.map((family) => [family.join(" + "), family] as const))(
+    "%s declare the same version range",
+    (_label, family) => {
+      const present = family.filter((name) => declared[name] !== undefined);
+      // Only assert on families this project actually declares; a family that is
+      // absent entirely is not a violation.
+      if (present.length === 0) return;
+      expect(present, `${family.join(" and ")} must be declared together`).toHaveLength(
+        family.length,
+      );
 
-    const ranges = new Set(present.map((name) => declared[name]));
-    expect(
-      ranges.size,
-      `${present.map((n) => `${n}@${declared[n]}`).join(", ")} must all declare the same ` +
-        "range — a split version in this family fails in a way that never names the cause",
-    ).toBe(1);
-  });
+      const ranges = new Set(present.map((name) => declared[name]));
+      expect(
+        ranges.size,
+        `${present.map((n) => `${n}@${declared[n]}`).join(", ")} must all declare the same ` +
+          "range — a split version in this family fails in a way that never names the cause",
+      ).toBe(1);
+    },
+  );
 });
 
 /**
@@ -74,5 +75,46 @@ describe("dependabot", () => {
 
   it("keeps TypeScript on a 5.x range", () => {
     expect(declared.typescript).toMatch(/^\^5(\.|$)/);
+  });
+
+  // Types that run ahead of the runtime describe APIs that are not there when
+  // the code executes, and the compiler reports nothing.
+  it("keeps @types/node on the Node major that ci.yml installs", () => {
+    const workflow = readFileSync(resolve(repoRoot, ".github/workflows/ci.yml"), "utf8");
+    const majors = [...workflow.matchAll(/node-version:\s*(\d+)/g)].map((m) => Number(m[1]));
+    expect(majors.length, "ci.yml must pin node-version").toBeGreaterThan(0);
+    expect(new Set(majors).size, `ci.yml pins conflicting Node majors: ${majors}`).toBe(1);
+
+    const typesMajor = Number(/^\^?(\d+)/.exec(declared["@types/node"] ?? "")?.[1]);
+    expect(
+      typesMajor,
+      `@types/node ${declared["@types/node"]} must match the Node ${majors[0]} ci.yml installs`,
+    ).toBe(majors[0]);
+  });
+
+  it("ignores @types/node majors", () => {
+    const ignore =
+      /-\s*dependency-name:\s*"@types\/node"\s*\n\s*update-types:\s*\[\s*"version-update:semver-major"\s*\]/;
+    expect(config).toMatch(ignore);
+  });
+});
+
+/**
+ * Biome 2.6's `biome migrate` rewrites `"rules": { "recommended": true }` as
+ * `"rules": { "preset": "none" }`, which turns every lint rule off. `pnpm lint`
+ * then passes on anything, and nothing reports it. The schema must still move
+ * with the CLI on each Biome bump, so this pins the property a migrate can
+ * silently break.
+ */
+describe("biome", () => {
+  const biome = JSON.parse(readFileSync(resolve(repoRoot, "biome.json"), "utf8")) as {
+    linter?: { enabled?: boolean; rules?: { preset?: string; recommended?: boolean } };
+  };
+
+  it("keeps the recommended lint rules on", () => {
+    expect(biome.linter?.enabled).toBe(true);
+    const rules = biome.linter?.rules ?? {};
+    expect(rules.preset ?? "recommended", "linter.rules.preset").toBe("recommended");
+    expect(rules.recommended, "linter.rules.recommended").not.toBe(false);
   });
 });
