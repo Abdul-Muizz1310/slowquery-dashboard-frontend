@@ -24,6 +24,6 @@ process.env.SLOWQUERY_FRONTEND_SIGNING_KEY_PRIVATE ??= generateKeyPairSync("ed25
 
 // MSW lifecycle. `error` is deliberately strict — any unmocked request
 // becomes a hard failure so tests can't silently hit the real backend.
-beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
+beforeAll(() => server.listen({ onUnhandledFrame: "error" }));
 afterEach(() => server.resetHandlers());
 afterAll(() => server.close());
