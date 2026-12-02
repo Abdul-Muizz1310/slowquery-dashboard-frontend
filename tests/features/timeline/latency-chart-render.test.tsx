@@ -64,6 +64,16 @@ beforeEach(() => {
     configurable: true,
     get: () => 320,
   });
+  // Recharts >= 3.11 sizes ResponsiveContainer from the content box
+  // (clientWidth/clientHeight); ResizeObserver only triggers a re-measure.
+  Object.defineProperty(HTMLElement.prototype, "clientWidth", {
+    configurable: true,
+    get: () => 800,
+  });
+  Object.defineProperty(HTMLElement.prototype, "clientHeight", {
+    configurable: true,
+    get: () => 320,
+  });
 });
 
 afterEach(() => {
